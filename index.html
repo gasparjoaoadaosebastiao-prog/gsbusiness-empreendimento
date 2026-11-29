@@ -56,7 +56,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
   <p>Compre, arrende, alugue ou contrate serviços num só sítio.</p>
 </header>
 <main class="wrap">
-  <div class='card' id='ban' style='margin-bottom:8px;font-size:13px' hidden></div><div class="tabs" id="tabs"></div>
+  <div class='card' id='ban' style='margin-bottom:8px;font-size:13px' hidden></div><button class='act sec' id='voltar' hidden style='margin:0 0 10px'>← Início</button><div id='home' hidden></div><div id='perfil' hidden></div><div id='mkt' hidden><div class="tabs" id="tabs"></div>
   <div class="bar">
     <input id="q" type="search" placeholder="Pesquisar…" aria-label="Pesquisar">
     <select id="ord" style="width:auto" aria-label="Ordenar">
@@ -65,7 +65,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
       <option value="desc">Preço ↓</option>
     </select>
   </div>
-  <div class="grid" id="list"></div>
+  <div class="grid" id="list"></div></div>
 </main>
 <button class="act fab" id="add" hidden>＋ Publicar</button>
 
@@ -126,7 +126,7 @@ function tabs(){
 }
 function lista(){
   const q=$("#q").value.trim().toLowerCase(),o=$("#ord").value;
-  let r=dados.filter(a=>(tipo==="todos"||a.t===tipo)&&(a.tit+" "+a.loc+" "+a.d).toLowerCase().includes(q));
+  let r=dados.filter(a=>(vista!=='servicos'||!sessao||sessao.papel!=='prestador'||a.dono===sessao.nome)&&(tipo==="todos"||a.t===tipo)&&(a.tit+" "+a.loc+" "+a.d).toLowerCase().includes(q));
   if(o==="asc")r.sort((a,b)=>a.p-b.p);else if(o==="desc")r.sort((a,b)=>b.p-a.p);else r.sort((a,b)=>b.id-a.id);
   $("#list").innerHTML=r.length?r.map(a=>`<div class="card"><div class="top"><div><span class="tag">${TIPOS[a.t].nome}</span><h3>${esc(a.tit)}</h3></div><div class="price">${preco(a)}</div></div><div class="meta">📍 ${esc(a.loc)}</div><button class="act" data-id="${a.id}">Ver detalhes</button></div>`).join(""):`<div class="empty">Nenhum anúncio encontrado.</div>`;
   $("#list").querySelectorAll("button[data-id]").forEach(b=>b.onclick=()=>detalhe(+b.dataset.id));
@@ -142,20 +142,20 @@ $("#add").onclick=()=>{if(!sessao||sessao.estado!=='verificado'){alert('Só pres
 $("#det-rep").onclick=()=>{alert('Denúncia registada (demonstração). A equipa analisa e pode suspender a conta.');$("#det").close()};
 $("#cancel").onclick=()=>$("#dlg").close();
 $("#det-close").onclick=()=>$("#det").close();
-$("#det-go").onclick=()=>{if(!sessao||sessao.estado!=='verificado'){alert('Só contas verificadas podem enviar pedidos.');return}alert('Pedido enviado. O prestador tem de aceitar; só então os contactos são partilhados.');$("#det").close()};
+$("#det-go").onclick=()=>{if(!sessao||sessao.estado!=='verificado'){alert('Só contas verificadas podem enviar pedidos.');return}if(sessao.papel==='prestador'){alert('A sua conta é de prestador: só clientes podem pedir serviços.');return}alert('Pedido enviado. O prestador tem de aceitar; só então os contactos são partilhados.');$("#det").close()};
 $("#save").onclick=()=>{
   const tit=$("#f-tit").value.trim(),p=parseFloat($("#f-pre").value);
   if(!tit||isNaN(p)){alert("Preencha o título e o preço.");return}
-  dados.push({id:Date.now(),t:$("#f-tipo").value,tit,p,loc:$("#f-loc").value.trim()||"—",d:$("#f-des").value.trim()});
+  dados.push({id:Date.now(),dono:sessao.nome,t:$("#f-tipo").value,tit,p,loc:$("#f-loc").value.trim()||"—",d:$("#f-des").value.trim()});
   guardar();["#f-tit","#f-pre","#f-loc","#f-des"].forEach(s=>$(s).value="");
   $("#dlg").close();lista();
 };
 $("#q").oninput=lista;$("#ord").onchange=lista;
-let sessao=null,papel=null,selfie=null,fBI=null,tBI=null,cap=0,stream=null;
+let vista='home',sessao=null,papel=null,selfie=null,fBI=null,tBI=null,cap=0,stream=null;
 try{sessao=JSON.parse(localStorage.getItem('gsb_sessao')||'null')}catch(e){}
 const gate=$('#gate');
 function salvar(){try{localStorage.setItem('gsb_sessao',JSON.stringify(sessao))}catch(e){}}
-function banner(){if(!sessao)return;gate.hidden=true;$('#add').hidden=sessao.papel!=='prestador';const b=$('#ban');b.hidden=false;b.innerHTML=`<b>${esc(sessao.nome)}</b> · ${sessao.papel==='prestador'?'Prestador':'Cliente'} · ${sessao.estado==='verificado'?'✔ Verificado':'⏳ Em verificação'}<br>🔒 Sem intermediários: contactos só após aceitação de ambos; pagamento retido até à conclusão.<br>${sessao.estado==='verificado'?'':"<button class='act sec' id='b-demo'>Simular aprovação (demo)</button>"}<button class='act sec' id='b-out'>Terminar sessão</button>`;const d=$('#b-demo');if(d)d.onclick=()=>{sessao.estado='verificado';salvar();banner()};$('#b-out').onclick=()=>{try{localStorage.removeItem('gsb_sessao')}catch(e){}location.reload()}}
+function banner(){if(!sessao)return;gate.hidden=true;$('#add').hidden=!(sessao.papel==='prestador'&&vista==='servicos');const b=$('#ban');b.hidden=false;b.innerHTML=`<b>${esc(sessao.nome)}</b> · ${sessao.papel==='prestador'?'Prestador':'Cliente'} · ${sessao.estado==='verificado'?'✔ Verificado':'⏳ Em verificação'}<br>🔒 Sem intermediários: contactos só após aceitação de ambos; pagamento retido até à conclusão.<br>${sessao.estado==='verificado'?'':"<button class='act sec' id='b-demo'>Simular aprovação (demo)</button>"}<button class='act sec' id='b-out'>Terminar sessão</button>`;const d=$('#b-demo');if(d)d.onclick=()=>{sessao.estado='verificado';salvar();banner()};$('#b-out').onclick=()=>{try{localStorage.removeItem('gsb_sessao')}catch(e){}location.reload()}}
 function novoCap(){const a=2+Math.floor(Math.random()*8),b=2+Math.floor(Math.random()*8);cap=a+b;$('#g-capl').textContent=`Confirmação: não sou um robô. Quanto é ${a} + ${b}? *`}
 gate.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{papel=b.dataset.p;$('#g1').hidden=true;$('#g2').hidden=false;$('#g2t').textContent=papel==='prestador'?'Criar conta · Exercer serviços':'Criar conta · Procurar serviços';$('#g-bis').hidden=papel!=='prestador';novoCap();gate.scrollTop=0});
 $('#g-back').onclick=()=>{$('#g2').hidden=true;$('#g1').hidden=false};
@@ -182,8 +182,12 @@ let h=bi;try{h=await sha(bi)}catch(e){}
 let ls=[];try{ls=JSON.parse(localStorage.getItem('gsb_bi')||'[]')}catch(e){}
 if(ls.includes(h))return er('Este B.I. já tem uma conta. Cada pessoa só pode ter uma.');
 try{ls.push(h);localStorage.setItem('gsb_bi',JSON.stringify(ls))}catch(e){}
-sessao={nome,papel,estado:'em verificação'};salvar();er('');banner()};
-tabs();lista();banner();
+sessao={nome,papel,estado:'em verificação',nasc:v('#g-nasc'),res:v('#g-res'),tel:v('#g-tel'),wa:v('#g-wa'),bi:'•'.repeat(Math.max(0,bi.length-3))+bi.slice(-3)};salvar();er('');banner();ir('home')};
+function home(){const p=sessao.papel==='prestador',h=$('#home');h.innerHTML=`<h2 style='margin:8px 0 2px'>Olá, ${esc(sessao.nome.split(' ')[0])}</h2><p class='meta'>${p?'Conta de prestador: a sua função é oferecer serviços.':'Conta de cliente: encontre prestadores verificados.'}</p><button class='opt' data-v='perfil'><b>👤 O meu perfil</b><span>Ver os meus dados</span></button><button class='opt' data-v='servicos'><b>${p?'🛠️ Os meus serviços':'🔎 Ver serviços'}</b><span>${p?'Publicar e gerir os meus serviços':'Procurar e pedir serviços'}</span></button>${p?`<button class='opt' data-v='geral'><b>🏠 Ver página inicial</b><span>Só para ver o que existe na plataforma</span></button>`:''}`;h.querySelectorAll('.opt').forEach(b=>b.onclick=()=>ir(b.dataset.v))}
+function verPerfil(){const s=sessao,el=$('#perfil'),r=(k,x)=>`<div class='card' style='margin-bottom:8px'><div class='meta' style='margin:0'>${k}</div><b>${esc(x||'—')}</b></div>`;el.innerHTML=`<h2 style='margin:8px 0'>O meu perfil</h2>${selfie?`<img src='${selfie}' alt='Fotografia' style='width:96px;height:96px;object-fit:cover;border-radius:50%;margin-bottom:8px'>`:''}`+r('Nome',s.nome)+r('Função',s.papel==='prestador'?'Prestador de serviços':'Cliente')+r('Estado da conta',s.estado==='verificado'?'✔ Verificada':'⏳ Em verificação')+r('Data de nascimento',s.nasc)+r('N.º do B.I.',s.bi)+r('Residência',s.res)+r('Telefone',s.tel)+r('WhatsApp',s.wa)}
+function ir(v){vista=v;if(!sessao)return;const p=sessao.papel==='prestador',meus=p&&v==='servicos';$('#home').hidden=v!=='home';$('#perfil').hidden=v!=='perfil';$('#mkt').hidden=!(v==='servicos'||v==='geral');$('#voltar').hidden=v==='home';$('#add').hidden=!meus;$('#tabs').style.display=meus?'none':'flex';document.querySelector('.bar').style.display=meus?'none':'flex';tipo='todos';if(v==='home')home();if(v==='perfil')verPerfil();if(v==='servicos'||v==='geral'){tabs();lista()}scrollTo(0,0)}
+$('#voltar').onclick=()=>ir('home');
+tabs();lista();banner();ir('home');
 </script>
 </body>
 </html>
